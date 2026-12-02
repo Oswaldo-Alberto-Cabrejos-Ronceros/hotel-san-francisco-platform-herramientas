@@ -1,0 +1,20 @@
+# Entorno y secretos
+.env
+.env.local
+
+# Backend (Maven / Java)
+backend/target/
+*.jar
+*.log
+
+# Worker IA & RPA (Python)
+rpa-worker/__pycache__/
+rpa-worker/**/__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Frontend (Angular / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
