@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 
-from app.utils.db import db_cursor, get_supabase_client
+from app.utils.db import db_cursor, get_s3_client
 
 
 def _enviar_correo_smtp(destinatario: str, asunto: str, cuerpo: str, adjunto_bytes: bytes | None = None, nombre_adjunto: str | None = None) -> bool:
@@ -57,7 +57,7 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
     """Bot RPA Cierre Nocturno (23:59):
     1. Consulta ocupación, habitaciones en limpieza e ingresos del día en Supabase PostgreSQL.
     2. Genera reporte Excel (.xlsx) con pandas + xlsxwriter.
-    3. Sube el archivo al bucket 'reportes-gerenciales' en Supabase Storage.
+    3. Sube el archivo al bucket 'reportes-gerenciales' en Google Cloud Storage vía API S3.
     4. Registra auditoría en ejecuciones_rpa_logs y envía resumen SMTP a Gerencia.
     """
     inicio = time.perf_counter()
@@ -115,16 +115,25 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
                 df_hab.to_excel(writer, sheet_name="Detalle Habitaciones", index=False)
         excel_bytes = excel_buffer.getvalue()
 
-        supabase = get_supabase_client()
-        bucket = os.getenv("SUPABASE_STORAGE_BUCKET", "reportes-gerenciales")
-        if supabase:
+        s3_client = get_s3_client()
+        bucket = os.getenv("S3_STORAGE_BUCKET", "reportes-gerenciales")
+        if s3_client:
             storage_path = f"{hoy.year}/{hoy.month:02d}/{nombre_archivo}"
-            supabase.storage.from_(bucket).upload(
-                path=storage_path,
-                file=excel_bytes,
-                file_options={"content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "upsert": "true"},
+            s3_client.put_object(
+                Bucket=bucket,
+                Key=storage_path,
+                Body=excel_bytes,
+                ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             )
-            archivo_url = supabase.storage.from_(bucket).get_public_url(storage_path)
+            public_base_url = os.getenv("S3_PUBLIC_BASE_URL")
+            if public_base_url:
+                archivo_url = f"{public_base_url.rstrip('/')}/{storage_path}"
+            else:
+                archivo_url = s3_client.generate_presigned_url(
+                    "get_object",
+                    Params={"Bucket": bucket, "Key": storage_path},
+                    ExpiresIn=604800,
+                )
 
         gerencia_email = os.getenv("GERENCIA_EMAIL", "")
         correo_enviado = _enviar_correo_smtp(

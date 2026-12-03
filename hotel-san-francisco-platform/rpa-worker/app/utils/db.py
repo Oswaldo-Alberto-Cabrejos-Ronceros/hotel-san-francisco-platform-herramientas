@@ -2,9 +2,10 @@ import os
 from contextlib import contextmanager
 from typing import Optional
 
+import boto3
+from botocore.config import Config
 import psycopg
 from psycopg.rows import dict_row
-from supabase import Client, create_client
 
 
 def get_db_connection():
@@ -30,10 +31,21 @@ def db_cursor():
         conn.close()
 
 
-def get_supabase_client() -> Optional[Client]:
-    """Inicializa el cliente oficial de Supabase para subir reportes a Storage."""
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-    if not url or not key:
+def get_s3_client():
+    """Inicializa el cliente S3 compatible con Google Cloud Storage (XML API / HMAC)."""
+    access_key = os.getenv("S3_ACCESS_KEY_ID")
+    secret_key = os.getenv("S3_SECRET_ACCESS_KEY")
+    if not access_key or not secret_key:
         return None
-    return create_client(url, key)
+
+    endpoint_url = os.getenv("S3_ENDPOINT_URL", "https://storage.googleapis.com")
+    region_name = os.getenv("S3_REGION", "southamerica-west1")
+
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint_url,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
+        region_name=region_name,
+        config=Config(signature_version="s3v4"),
+    )

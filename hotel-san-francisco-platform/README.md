@@ -9,7 +9,8 @@ Monorepo del sistema automatizado de gestión hotelera, Concierge Virtual IA y a
 | **Frontend (`frontend/`)** | Angular 17+ (Standalone, TypeScript) | **Vercel Edge Network** |
 | **Backend Core (`backend/`)** | Java 21, Spring Boot 3.2+, Spring Security (JWT + RBAC), Flyway | **Google Cloud Run** |
 | **Worker IA & RPA (`rpa-worker/`)** | Python 3.12, FastAPI, `google-genai` (`gemini-2.5-flash`), `pandas`, `xlsxwriter` | **Google Cloud Run** + **Cloud Scheduler** |
-| **Base de Datos & Storage** | PostgreSQL 16 (PgBouncer Transaction Pooler) + Bucket `reportes-gerenciales` | **Supabase** |
+| **Base de Datos** | PostgreSQL 16 (PgBouncer Transaction Pooler) | **Supabase** |
+| **Storage** | Bucket `reportes-gerenciales` (API S3 / XML Interoperability) | **Google Cloud Storage** |
 
 ---
 
@@ -24,7 +25,7 @@ Monorepo del sistema automatizado de gestión hotelera, Concierge Virtual IA y a
 
 ## Ejecución Local
 
-1. Copiar `.env.example` a `.env` y completar credenciales de Supabase y `GEMINI_API_KEY`.
+1. Copiar `.env.example` a `.env` y completar credenciales de Supabase (BD), Google Cloud Storage (claves HMAC S3) y `GEMINI_API_KEY`.
 2. Levantar Backend + Worker IA/RPA:
    ```bash
    docker-compose up --build
@@ -42,17 +43,17 @@ Monorepo del sistema automatizado de gestión hotelera, Concierge Virtual IA y a
 
 ### 1. Supabase
 1. Crear proyecto en Supabase y copiar la cadena de conexión **Transaction Pooler (puerto 6543)** con `?prepareThreshold=0&sslmode=require`.
-2. Crear el bucket **`reportes-gerenciales`** en Supabase Storage.
-3. Flyway (`V1__init_schema.sql`) creará automáticamente las tablas y tarifas iniciales al iniciar el Backend.
+2. Flyway (`V1__init_schema.sql`) creará automáticamente las tablas y tarifas iniciales al iniciar el Backend.
 
-### 2. Google Cloud Platform (Artifact Registry + Cloud Run + Cloud Scheduler)
-1. Crear repositorio Docker en Artifact Registry:
+### 2. Google Cloud Platform (Cloud Storage S3 + Artifact Registry + Cloud Run + Cloud Scheduler)
+1. Crear el bucket **`reportes-gerenciales`** en Google Cloud Storage y generar una clave **HMAC** (en *Cloud Storage → Settings → Interoperability*) para usar la API compatible con S3 (`S3_ACCESS_KEY_ID` y `S3_SECRET_ACCESS_KEY`).
+2. Crear repositorio Docker en Artifact Registry:
    ```bash
    gcloud artifacts repositories create hotel-san-francisco-repo \
      --repository-format=docker --location=southamerica-west1
    ```
-2. Configurar los secretos en **Google Secret Manager** (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`, `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `SCHEDULER_SHARED_SECRET`, `SMTP_PASSWORD`).
-3. Programar **Cloud Scheduler** para los bots RPA:
+3. Configurar los secretos en **Google Secret Manager** (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`, `GEMINI_API_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `DATABASE_URL`, `SCHEDULER_SHARED_SECRET`, `SMTP_PASSWORD`).
+4. Programar **Cloud Scheduler** para los bots RPA:
    - **Cierre Nocturno (`0 23 * * *` America/Lima):** `POST https://<RPA_WORKER_URL>/tasks/cierre-nocturno` con autenticación OIDC.
    - **Recordatorio Pre-Check-In (`0 10 * * *` America/Lima):** `POST https://<RPA_WORKER_URL>/tasks/recordatorio-precheckin` con autenticación OIDC.
 

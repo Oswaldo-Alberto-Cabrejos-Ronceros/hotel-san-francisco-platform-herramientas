@@ -72,3 +72,32 @@ def test_ocr_documento_retorna_schema_estricto(mock_ocr):
     assert body["tipo_documento"] == "DNI"
     assert body["numero_documento"] == "45678912"
     assert body["nivel_confianza_ocr"] == 97.5
+
+
+@patch("app.services.rpa_tasks._enviar_correo_smtp", return_value=False)
+@patch("app.services.rpa_tasks._registrar_log_rpa")
+@patch("app.services.rpa_tasks.get_s3_client")
+@patch("app.services.rpa_tasks.db_cursor")
+def test_cierre_nocturno_sube_reporte_via_s3(mock_db_cursor, mock_get_s3, mock_log_rpa, mock_smtp):
+    from app.services.rpa_tasks import ejecutar_cierre_nocturno
+
+    mock_cur = MagicMock()
+    mock_cur.fetchall.return_value = [
+        {"numero": "101", "piso": 1, "estado": "OCUPADA", "tipo": "Simple", "tarifa_noche": 60.0}
+    ]
+    mock_cur.fetchone.return_value = {"ingresos_dia": 60.0, "total_pagos": 1}
+    mock_db_cursor.return_value.__enter__.return_value = mock_cur
+
+    mock_s3 = MagicMock()
+    mock_s3.generate_presigned_url.return_value = "https://storage.googleapis.com/reportes-gerenciales/signed.xlsx"
+    mock_get_s3.return_value = mock_s3
+
+    resultado = ejecutar_cierre_nocturno()
+
+    assert resultado["status"] == "EXITO"
+    assert resultado["archivo_url"] == "https://storage.googleapis.com/reportes-gerenciales/signed.xlsx"
+    mock_s3.put_object.assert_called_once()
+    call_kwargs = mock_s3.put_object.call_args.kwargs
+    assert call_kwargs["Bucket"] == "reportes-gerenciales"
+    assert call_kwargs["Key"].endswith(".xlsx")
+    assert call_kwargs["ContentType"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
