@@ -1,12 +1,20 @@
 :root {
-  --primary: #8b4513;
-  --primary-dark: #5c2d0c;
-  --accent: #d97706;
-  --bg: #f8fafc;
-  --card-bg: #ffffff;
-  --text: #1e293b;
-  --muted: #64748b;
-  --border: #e2e8f0;
+  /* Paleta Temática de Ica: Sol, Dunas, Terracota, Vino Quebranta y Oasis */
+  --primary: #9a3412;         /* Terracota / Adobe colonial */
+  --primary-dark: #6c220a;
+  --accent: #d97706;          /* Sol de Ica / Oro de dunas */
+  --accent-light: #fef3c7;
+  --wine: #6b1d2f;            /* Uva Quebranta / Viñedos de Ica */
+  --oasis: #0f766e;           /* Laguna de Huacachina */
+  --bg: #faf5ec;              /* Arena cálida */
+  --bg-alt: #f3ead8;
+  --card-bg: #fffdf9;
+  --espresso: #1f1612;        /* Madera oscura / Noche del desierto */
+  --text: #291e19;
+  --muted: #6e5c52;
+  --border: #e6dac6;
+  --shadow-sm: 0 2px 8px rgba(41, 30, 25, 0.06);
+  --shadow-md: 0 10px 30px rgba(108, 34, 10, 0.1);
 }
 
 * {
@@ -16,33 +24,49 @@
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 10% 10%, rgba(217, 119, 6, 0.06) 0%, transparent 45%),
+    radial-gradient(circle at 90% 80%, rgba(154, 52, 18, 0.05) 0%, transparent 45%);
   color: var(--text);
-  line-height: 1.5;
+  line-height: 1.55;
+  min-height: 100vh;
+}
+
+h1, h2, h3, .font-serif {
+  font-family: 'Playfair Display', Georgia, serif;
+  letter-spacing: -0.01em;
 }
 
 .container {
-  max-width: 1200px;
+  max-width: 1220px;
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: 1.75rem 1.5rem;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.6rem 1.1rem;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
+  font-family: inherit;
   font-weight: 600;
+  font-size: 0.92rem;
   cursor: pointer;
-  transition: opacity 0.2s, transform 0.1s;
+  transition: all 0.2s ease;
 }
 
-.btn:hover {
-  opacity: 0.92;
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(154, 52, 18, 0.22);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .btn:disabled {
@@ -51,19 +75,38 @@ body {
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary), #b45309);
+  color: #fff;
+}
+
+.btn-accent {
+  background: linear-gradient(135deg, var(--accent), #b45309);
   color: #fff;
 }
 
 .btn-secondary {
-  background: #e2e8f0;
+  background: var(--bg-alt);
   color: var(--text);
+  border: 1px solid var(--border);
 }
 
 .card {
   background: var(--card-bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.25rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border-radius: 16px;
+  padding: 1.4rem;
+  box-shadow: var(--shadow-sm);
+}
+
+input, select {
+  font-family: inherit;
+  background: #fff;
+  color: var(--text);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
 }

@@ -25,6 +25,7 @@ def extraer_datos_documento(image_bytes: bytes, mime_type: str = "image/jpeg") -
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY no configurada en el entorno.")
 
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     client = genai.Client(api_key=api_key)
 
     prompt = (
@@ -34,7 +35,7 @@ def extraer_datos_documento(image_bytes: bytes, mime_type: str = "image/jpeg") -
     )
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model=model_name,
         contents=[
             types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
             prompt,
