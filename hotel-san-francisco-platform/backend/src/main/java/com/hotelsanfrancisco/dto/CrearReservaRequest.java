@@ -36,5 +36,6 @@ public record CrearReservaRequest(
 
         String telefono,
         BigDecimal nivelConfianzaOcr,
+        String documentoStorageKey,
         String notas
 ) {}

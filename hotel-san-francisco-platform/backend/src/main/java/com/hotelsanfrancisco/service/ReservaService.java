@@ -77,6 +77,9 @@ public class ReservaService {
         huesped.setEmail(request.email());
         huesped.setTelefono(request.telefono());
         huesped.setNivelConfianzaOcr(request.nivelConfianzaOcr());
+        if (request.documentoStorageKey() != null && !request.documentoStorageKey().isBlank()) {
+            huesped.setDocumentoStorageKey(request.documentoStorageKey().trim());
+        }
         huesped = huespedRepository.save(huesped);
 
         // 4. Calcular monto total y adelanto obligatorio del 50%
@@ -169,6 +172,9 @@ public class ReservaService {
         if (request.nivelConfianzaOcr() != null) {
             huesped.setNivelConfianzaOcr(request.nivelConfianzaOcr());
         }
+        if (request.documentoStorageKey() != null && !request.documentoStorageKey().isBlank()) {
+            huesped.setDocumentoStorageKey(request.documentoStorageKey().trim());
+        }
         huespedRepository.save(huesped);
 
         reserva.setEstado(EstadoReserva.PRE_REGISTRADO);
@@ -190,6 +196,7 @@ public class ReservaService {
                 r.getEstado(),
                 r.getMontoTotal(),
                 r.getAdelantoRequerido(),
+                r.getHuesped().getDocumentoStorageKey(),
                 r.getCreatedAt()
         );
     }

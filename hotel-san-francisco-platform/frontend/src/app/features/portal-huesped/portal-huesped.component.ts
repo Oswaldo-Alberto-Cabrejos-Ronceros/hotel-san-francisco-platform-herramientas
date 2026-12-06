@@ -838,6 +838,7 @@ export class PortalHuespedComponent implements OnInit {
   creandoReserva = signal(false);
   procesandoOcr = signal(false);
   confianzaOcr = signal<number | null>(null);
+  documentoStorageKey = signal<string | undefined>(undefined);
   errorMsg = signal('');
   habitaciones = signal<HabitacionDto[]>([]);
   habitacionSeleccionada = signal<HabitacionDto | null>(null);
@@ -889,7 +890,8 @@ export class PortalHuespedComponent implements OnInit {
       nacionalidad: this.reservaForm.nacionalidad || undefined,
       fechaNacimiento: this.reservaForm.fechaNacimiento || undefined,
       sexo: this.reservaForm.sexo || undefined,
-      nivelConfianzaOcr: this.confianzaOcr() ?? undefined
+      nivelConfianzaOcr: this.confianzaOcr() ?? undefined,
+      documentoStorageKey: this.documentoStorageKey()
     }).subscribe({
       next: (actualizada) => {
         this.reservaConfirmada.set(actualizada);
@@ -951,6 +953,7 @@ export class PortalHuespedComponent implements OnInit {
         this.reservaForm.fechaNacimiento = ocr.fecha_nacimiento || '';
         this.reservaForm.sexo = ocr.sexo || '';
         this.confianzaOcr.set(ocr.nivel_confianza_ocr);
+        this.documentoStorageKey.set(ocr.documento_storage_key);
         this.procesandoOcr.set(false);
       },
       error: () => {
@@ -972,7 +975,8 @@ export class PortalHuespedComponent implements OnInit {
       fechaCheckout: this.fechaCheckout,
       ...this.reservaForm,
       fechaNacimiento: this.reservaForm.fechaNacimiento || undefined,
-      nivelConfianzaOcr: this.confianzaOcr() ?? undefined
+      nivelConfianzaOcr: this.confianzaOcr() ?? undefined,
+      documentoStorageKey: this.documentoStorageKey()
     }).subscribe({
       next: (res) => {
         this.reservaConfirmada.set(res);

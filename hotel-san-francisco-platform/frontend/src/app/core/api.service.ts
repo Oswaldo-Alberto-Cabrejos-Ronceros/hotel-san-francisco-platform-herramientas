@@ -32,6 +32,7 @@ export interface CrearReservaPayload {
   email?: string;
   telefono?: string;
   nivelConfianzaOcr?: number;
+  documentoStorageKey?: string;
   notas?: string;
 }
 
@@ -47,6 +48,7 @@ export interface ReservaResponse {
   estado: string;
   montoTotal: number;
   adelantoRequerido: number;
+  documentoStorageKey?: string;
 }
 
 export interface EjecucionRpaLog {
@@ -83,6 +85,7 @@ export interface PreCheckinPayload {
   fechaNacimiento?: string;
   sexo?: string;
   nivelConfianzaOcr?: number;
+  documentoStorageKey?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -101,6 +104,15 @@ export class ApiService {
 
   crearReserva(payload: CrearReservaPayload): Observable<ReservaResponse> {
     return this.http.post<ReservaResponse>(`${environment.apiUrl}/reservas`, payload);
+  }
+
+  listarReservas(): Observable<ReservaResponse[]> {
+    return this.http.get<ReservaResponse[]>(`${environment.apiUrl}/reservas`);
+  }
+
+  actualizarEstadoReserva(id: number, estado: string): Observable<ReservaResponse> {
+    const params = new HttpParams().set('estado', estado);
+    return this.http.patch<ReservaResponse>(`${environment.apiUrl}/reservas/${id}/estado`, null, { params });
   }
 
   obtenerReservaPorCodigo(codigoReserva: string): Observable<ReservaResponse> {
@@ -140,5 +152,10 @@ export class ApiService {
     const formData = new FormData();
     formData.append('file', file);
     return this.http.post<OcrDocumentoResponse>(`${environment.rpaWorkerUrl}/api/ocr/documento`, formData);
+  }
+
+  obtenerUrlDocumento(key: string): Observable<{ url: string }> {
+    const params = new HttpParams().set('key', key);
+    return this.http.get<{ url: string }>(`${environment.rpaWorkerUrl}/api/ocr/documento/url`, { params });
   }
 }

@@ -28,6 +28,7 @@ import { AuthService } from './core/auth.service';
           <nav class="nav-links">
             <a routerLink="/portal-huesped" routerLinkActive="active">Portal Huésped</a>
             <a routerLink="/tablero-recepcion" routerLinkActive="active">Tablero Habitaciones</a>
+            <a routerLink="/recepcion-reservas" routerLinkActive="active">Ingresos & Reservas</a>
             <a routerLink="/panel-rpa" routerLinkActive="active">Monitor RPA</a>
             <a *ngIf="!auth.isAuthenticated()" routerLink="/login" routerLinkActive="active" class="staff-link">Acceso Staff</a>
             <button *ngIf="auth.isAuthenticated()" class="logout-btn" (click)="auth.logout()">Cerrar Sesión</button>

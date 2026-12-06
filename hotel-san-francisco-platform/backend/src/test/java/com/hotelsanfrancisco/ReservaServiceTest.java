@@ -58,7 +58,7 @@ class ReservaServiceTest {
                 4L, checkin, checkout, "DNI", "45678912",
                 "Carlos", "Mendoza", "Quispe", "PERUANA",
                 LocalDate.of(1992, 5, 10), "M", "carlos@example.com", "956123456",
-                new BigDecimal("98.50"), "Llegada tarde"
+                new BigDecimal("98.50"), null, "Llegada tarde"
         );
 
         when(habitacionRepository.findByIdWithPessimisticLock(4L)).thenReturn(Optional.of(hab));
@@ -97,7 +97,7 @@ class ReservaServiceTest {
 
         CrearReservaRequest req = new CrearReservaRequest(
                 4L, checkin, checkout, "DNI", "45678912",
-                "Ana", "Torres", null, "PERUANA", null, "F", null, null, null, null
+                "Ana", "Torres", null, "PERUANA", null, "F", null, null, null, null, null
         );
 
         when(habitacionRepository.findByIdWithPessimisticLock(4L)).thenReturn(Optional.of(hab));

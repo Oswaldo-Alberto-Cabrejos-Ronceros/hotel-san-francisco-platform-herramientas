@@ -14,5 +14,6 @@ public record PreCheckinRequest(
         String nacionalidad,
         LocalDate fechaNacimiento,
         String sexo,
-        BigDecimal nivelConfianzaOcr
+        BigDecimal nivelConfianzaOcr,
+        String documentoStorageKey
 ) {}

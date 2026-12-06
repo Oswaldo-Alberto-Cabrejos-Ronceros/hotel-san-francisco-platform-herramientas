@@ -18,5 +18,6 @@ public record ReservaResponse(
         EstadoReserva estado,
         BigDecimal montoTotal,
         BigDecimal adelantoRequerido,
+        String documentoStorageKey,
         OffsetDateTime createdAt
 ) {}

@@ -6,7 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.services.gemini_concierge import responder_concierge
-from app.services.gemini_ocr import DocumentoIdentidadOCR, extraer_datos_documento
+from app.services.gemini_ocr import (
+    DocumentoIdentidadOCR,
+    extraer_datos_documento,
+    generar_url_documento_temporal,
+)
 from app.services.rpa_tasks import ejecutar_cierre_nocturno, ejecutar_recordatorio_precheckin
 
 app = FastAPI(
@@ -77,6 +81,16 @@ async def ocr_documento(file: UploadFile = File(...)):
         return extraer_datos_documento(image_bytes=image_bytes, mime_type=file.content_type)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Error en OCR multimodal: {exc}") from exc
+
+
+@app.get("/api/ocr/documento/url")
+def obtener_url_documento(key: str):
+    try:
+        return {"url": generar_url_documento_temporal(key)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Error al generar URL de documento: {exc}") from exc
 
 
 @app.post("/tasks/cierre-nocturno", dependencies=[Depends(verificar_autorizacion_scheduler)])

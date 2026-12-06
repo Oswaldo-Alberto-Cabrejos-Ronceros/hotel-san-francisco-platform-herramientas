@@ -53,6 +53,9 @@ public class Huesped {
     @Column(name = "nivel_confianza_ocr", precision = 5, scale = 2)
     private BigDecimal nivelConfianzaOcr;
 
+    @Column(name = "documento_storage_key", length = 255)
+    private String documentoStorageKey;
+
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;
 

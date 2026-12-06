@@ -73,3 +73,21 @@ def extraer_datos_documento(image_bytes: bytes, mime_type: str = "image/jpeg") -
     data = json.loads(response.text)
     data["documento_storage_key"] = storage_key
     return DocumentoIdentidadOCR(**data)
+
+
+def generar_url_documento_temporal(storage_key: str) -> str:
+    """Genera una URL prefirmada (15 min) para visualizar el documento almacenado en Cloud Storage."""
+    if not storage_key or not storage_key.startswith("precheckin-temp/"):
+        raise ValueError("Clave de documento inválida.")
+    s3_client = get_s3_client()
+    if not s3_client:
+        raise RuntimeError("Almacenamiento S3 / Cloud Storage no configurado.")
+    bucket = os.getenv("S3_STORAGE_BUCKET", "reportes-gerenciales")
+    public_base_url = os.getenv("S3_PUBLIC_BASE_URL")
+    if public_base_url:
+        return f"{public_base_url.rstrip('/')}/{storage_key}"
+    return s3_client.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": bucket, "Key": storage_key},
+        ExpiresIn=900,
+    )
