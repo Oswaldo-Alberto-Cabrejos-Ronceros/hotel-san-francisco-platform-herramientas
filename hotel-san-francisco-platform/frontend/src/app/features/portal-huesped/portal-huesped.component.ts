@@ -139,7 +139,7 @@ interface CategoriaDestacada {
             <span class="eyebrow">Reserva Directa Sin Intermediarios</span>
             <h2>Encuentra tu Habitación en Ica</h2>
           </div>
-          <span class="policy-tag">Adelanto 50% • Cero Overbooking</span>
+          <span class="policy-tag">Adelanto 50% • Confirmación Inmediata</span>
         </div>
 
         <form (ngSubmit)="buscar()" class="search-grid">
