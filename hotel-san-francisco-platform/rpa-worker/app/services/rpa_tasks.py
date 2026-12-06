@@ -5,11 +5,19 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 from fpdf import FPDF
 
 from app.utils.db import db_cursor, get_s3_client
+
+
+LIMA_TZ = ZoneInfo("America/Lima")
+
+
+def _hoy_lima() -> date:
+    return datetime.now(LIMA_TZ).date()
 
 
 def _enviar_correo_smtp(
@@ -127,7 +135,7 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
     4. Registra auditoría en ejecuciones_rpa_logs y envía resumen SMTP a Gerencia.
     """
     inicio = time.perf_counter()
-    hoy = date.today()
+    hoy = _hoy_lima()
     nombre_archivo = f"cierre_nocturno_{hoy.isoformat()}.xlsx"
     nombre_pdf = f"cierre_nocturno_{hoy.isoformat()}.pdf"
     archivo_url: str | None = None
@@ -256,7 +264,7 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
 def ejecutar_recordatorio_precheckin() -> dict[str, Any]:
     """Bot RPA Pre-Check-In: busca reservas que ingresan en 24 horas y envía enlace de carga de documento."""
     inicio = time.perf_counter()
-    manana = date.today() + timedelta(days=1)
+    manana = _hoy_lima() + timedelta(days=1)
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:4200").rstrip("/")
     enviados = 0
 
