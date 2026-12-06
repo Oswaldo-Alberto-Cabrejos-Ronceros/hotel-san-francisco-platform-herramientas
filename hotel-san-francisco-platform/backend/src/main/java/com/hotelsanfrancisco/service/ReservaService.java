@@ -1,6 +1,7 @@
 package com.hotelsanfrancisco.service;
 
 import com.hotelsanfrancisco.dto.CrearReservaRequest;
+import com.hotelsanfrancisco.dto.PreCheckinRequest;
 import com.hotelsanfrancisco.dto.ReservaResponse;
 import com.hotelsanfrancisco.entity.*;
 import com.hotelsanfrancisco.repository.HabitacionRepository;
@@ -131,6 +132,46 @@ public class ReservaService {
         }
         habitacionRepository.save(habitacion);
 
+        return toResponse(reservaRepository.save(reserva));
+    }
+
+    @Transactional(readOnly = true)
+    public ReservaResponse obtenerPorCodigo(String codigoReserva) {
+        Reserva reserva = reservaRepository.findByCodigoReserva(codigoReserva.trim().toUpperCase())
+                .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada para el código: " + codigoReserva));
+        return toResponse(reserva);
+    }
+
+    @Transactional
+    public ReservaResponse completarPreCheckin(String codigoReserva, PreCheckinRequest request) {
+        Reserva reserva = reservaRepository.findByCodigoReserva(codigoReserva.trim().toUpperCase())
+                .orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada para el código: " + codigoReserva));
+
+        if (reserva.getEstado() == EstadoReserva.CANCELADA || reserva.getEstado() == EstadoReserva.CHECKOUT) {
+            throw new IllegalStateException("La reserva " + reserva.getCodigoReserva() + " no admite pre-check-in en estado " + reserva.getEstado());
+        }
+
+        Huesped huesped = reserva.getHuesped();
+        huesped.setTipoDocumento(request.tipoDocumento().trim().toUpperCase());
+        huesped.setNumeroDocumento(request.numeroDocumento().trim());
+        huesped.setNombres(request.nombres().trim());
+        huesped.setApellidoPaterno(request.apellidoPaterno().trim());
+        huesped.setApellidoMaterno(request.apellidoMaterno() != null ? request.apellidoMaterno().trim() : null);
+        if (request.nacionalidad() != null && !request.nacionalidad().isBlank()) {
+            huesped.setNacionalidad(request.nacionalidad().trim().toUpperCase());
+        }
+        if (request.fechaNacimiento() != null) {
+            huesped.setFechaNacimiento(request.fechaNacimiento());
+        }
+        if (request.sexo() != null && !request.sexo().isBlank()) {
+            huesped.setSexo(request.sexo().trim().toUpperCase());
+        }
+        if (request.nivelConfianzaOcr() != null) {
+            huesped.setNivelConfianzaOcr(request.nivelConfianzaOcr());
+        }
+        huespedRepository.save(huesped);
+
+        reserva.setEstado(EstadoReserva.PRE_REGISTRADO);
         return toResponse(reservaRepository.save(reserva));
     }
 

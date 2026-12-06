@@ -96,8 +96,8 @@ def test_cierre_nocturno_sube_reporte_via_s3(mock_db_cursor, mock_get_s3, mock_l
 
     assert resultado["status"] == "EXITO"
     assert resultado["archivo_url"] == "https://storage.googleapis.com/reportes-gerenciales/signed.xlsx"
-    mock_s3.put_object.assert_called_once()
-    call_kwargs = mock_s3.put_object.call_args.kwargs
-    assert call_kwargs["Bucket"] == "reportes-gerenciales"
-    assert call_kwargs["Key"].endswith(".xlsx")
-    assert call_kwargs["ContentType"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    assert resultado["archivo_pdf_url"] == "https://storage.googleapis.com/reportes-gerenciales/signed.xlsx"
+    assert mock_s3.put_object.call_count == 2
+    keys_uploaded = [c.kwargs["Key"] for c in mock_s3.put_object.call_args_list]
+    assert any(k.endswith(".xlsx") for k in keys_uploaded)
+    assert any(k.endswith(".pdf") for k in keys_uploaded)

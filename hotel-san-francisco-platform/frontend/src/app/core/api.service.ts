@@ -70,6 +70,19 @@ export interface OcrDocumentoResponse {
   fecha_nacimiento?: string;
   sexo?: string;
   nivel_confianza_ocr: number;
+  documento_storage_key?: string;
+}
+
+export interface PreCheckinPayload {
+  tipoDocumento: string;
+  numeroDocumento: string;
+  nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno?: string;
+  nacionalidad?: string;
+  fechaNacimiento?: string;
+  sexo?: string;
+  nivelConfianzaOcr?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -88,6 +101,17 @@ export class ApiService {
 
   crearReserva(payload: CrearReservaPayload): Observable<ReservaResponse> {
     return this.http.post<ReservaResponse>(`${environment.apiUrl}/reservas`, payload);
+  }
+
+  obtenerReservaPorCodigo(codigoReserva: string): Observable<ReservaResponse> {
+    return this.http.get<ReservaResponse>(`${environment.apiUrl}/reservas/codigo/${encodeURIComponent(codigoReserva)}`);
+  }
+
+  completarPreCheckin(codigoReserva: string, payload: PreCheckinPayload): Observable<ReservaResponse> {
+    return this.http.post<ReservaResponse>(
+      `${environment.apiUrl}/reservas/precheckin/${encodeURIComponent(codigoReserva)}`,
+      payload
+    );
   }
 
   obtenerTableroHabitaciones(): Observable<HabitacionDto[]> {

@@ -1,6 +1,7 @@
 package com.hotelsanfrancisco.controller;
 
 import com.hotelsanfrancisco.dto.CrearReservaRequest;
+import com.hotelsanfrancisco.dto.PreCheckinRequest;
 import com.hotelsanfrancisco.dto.ReservaResponse;
 import com.hotelsanfrancisco.entity.EstadoReserva;
 import com.hotelsanfrancisco.service.ReservaService;
@@ -32,6 +33,21 @@ public class ReservaController {
     @Operation(summary = "Listar reservas registradas")
     public ResponseEntity<List<ReservaResponse>> listarReservas() {
         return ResponseEntity.ok(reservaService.listarTodas());
+    }
+
+    @GetMapping("/codigo/{codigoReserva}")
+    @Operation(summary = "Consultar reserva por código para flujo de Pre-Check-In")
+    public ResponseEntity<ReservaResponse> obtenerPorCodigo(@PathVariable String codigoReserva) {
+        return ResponseEntity.ok(reservaService.obtenerPorCodigo(codigoReserva));
+    }
+
+    @PostMapping("/precheckin/{codigoReserva}")
+    @Operation(summary = "Completar Pre-Check-In con datos OCR y pasar la reserva a estado PRE_REGISTRADO")
+    public ResponseEntity<ReservaResponse> completarPreCheckin(
+            @PathVariable String codigoReserva,
+            @Valid @RequestBody PreCheckinRequest request
+    ) {
+        return ResponseEntity.ok(reservaService.completarPreCheckin(codigoReserva, request));
     }
 
     @PatchMapping("/{id}/estado")

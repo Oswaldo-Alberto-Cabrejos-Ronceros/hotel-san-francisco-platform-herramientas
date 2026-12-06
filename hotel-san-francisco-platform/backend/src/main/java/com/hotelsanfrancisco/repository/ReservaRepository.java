@@ -23,6 +23,7 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
           AND r.estado IN (
               com.hotelsanfrancisco.entity.EstadoReserva.PENDIENTE,
               com.hotelsanfrancisco.entity.EstadoReserva.CONFIRMADA,
+              com.hotelsanfrancisco.entity.EstadoReserva.PRE_REGISTRADO,
               com.hotelsanfrancisco.entity.EstadoReserva.CHECKIN
           )
           AND r.fechaCheckin < :fechaCheckout

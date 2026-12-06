@@ -1,6 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService, HabitacionDto, ReservaResponse } from '../../core/api.service';
 
 interface ChatMessage {
@@ -64,6 +65,73 @@ interface CategoriaDestacada {
     </section>
 
     <div class="container">
+      <!-- Panel Dedicado de Pre-Check-In Express (desde enlace RPA ?precheckin=CODIGO) -->
+      <div *ngIf="reservaPrecheckin()" class="card booking-panel">
+        <div class="booking-header">
+          <div>
+            <span class="eyebrow">Pre-Check-In Express • {{ reservaPrecheckin()?.codigoReserva }}</span>
+            <h3>
+              Completa tu Pre-Check-In — Habitación {{ reservaPrecheckin()?.habitacionNumero }}
+              ({{ reservaPrecheckin()?.tipoHabitacion }})
+            </h3>
+            <p class="muted">
+              Estadía: {{ reservaPrecheckin()?.fechaCheckin }} al {{ reservaPrecheckin()?.fechaCheckout }}
+              • Estado actual: <strong>{{ reservaPrecheckin()?.estado }}</strong>
+            </p>
+          </div>
+          <button class="btn btn-secondary" (click)="reservaPrecheckin.set(null)">Cerrar</button>
+        </div>
+
+        <div class="ocr-box">
+          <div class="ocr-info">
+            <span class="ocr-badge">IA Vision + Storage</span>
+            <div>
+              <strong>Sube la foto de tu DNI o Pasaporte</strong>
+              <p>Guardamos temporalmente tu documento en Cloud Storage y extraemos tus datos con Gemini.</p>
+            </div>
+          </div>
+          <div class="ocr-actions">
+            <input type="file" accept="image/*" (change)="onFileSelected($event)">
+            <span *ngIf="procesandoOcr()" class="muted">Analizando documento con Gemini...</span>
+            <span *ngIf="confianzaOcr() !== null" class="ocr-ok">
+              ✓ Datos extraídos (Confianza: {{ confianzaOcr() }}%)
+            </span>
+          </div>
+        </div>
+
+        <form (ngSubmit)="enviarPreCheckin()" class="booking-form">
+          <div class="field">
+            <label>Tipo Documento</label>
+            <select [(ngModel)]="reservaForm.tipoDocumento" name="preTipoDoc" required>
+              <option value="DNI">DNI</option>
+              <option value="PASAPORTE">Pasaporte</option>
+              <option value="CARNET_EXTRANJERIA">Carné de Extranjería</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>N° Documento</label>
+            <input type="text" [(ngModel)]="reservaForm.numeroDocumento" name="preNumDoc" required>
+          </div>
+          <div class="field">
+            <label>Nombres</label>
+            <input type="text" [(ngModel)]="reservaForm.nombres" name="preNombres" required>
+          </div>
+          <div class="field">
+            <label>Apellido Paterno</label>
+            <input type="text" [(ngModel)]="reservaForm.apellidoPaterno" name="preApPat" required>
+          </div>
+          <div class="field">
+            <label>Apellido Materno</label>
+            <input type="text" [(ngModel)]="reservaForm.apellidoMaterno" name="preApMat">
+          </div>
+          <div class="field action-field">
+            <button type="submit" class="btn btn-primary" [disabled]="creandoReserva()">
+              {{ creandoReserva() ? 'Registrando...' : 'Confirmar Pre-Check-In' }}
+            </button>
+          </div>
+        </form>
+      </div>
+
       <!-- Buscador de Disponibilidad -->
       <div class="card search-box">
         <div class="section-heading">
@@ -720,8 +788,9 @@ interface CategoriaDestacada {
     .pisco-input input { flex: 1; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
   `]
 })
-export class PortalHuespedComponent {
+export class PortalHuespedComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly categoriasDestacadas: CategoriaDestacada[] = [
     {
@@ -772,6 +841,7 @@ export class PortalHuespedComponent {
   errorMsg = signal('');
   habitaciones = signal<HabitacionDto[]>([]);
   habitacionSeleccionada = signal<HabitacionDto | null>(null);
+  reservaPrecheckin = signal<ReservaResponse | null>(null);
   reservaConfirmada = signal<ReservaResponse | null>(null);
 
   chatAbierto = signal(false);
@@ -793,6 +863,45 @@ export class PortalHuespedComponent {
     email: '',
     telefono: ''
   };
+
+  ngOnInit(): void {
+    const codigoPrecheckin = this.route.snapshot.queryParamMap.get('precheckin');
+    if (codigoPrecheckin) {
+      this.api.obtenerReservaPorCodigo(codigoPrecheckin).subscribe({
+        next: (res) => this.reservaPrecheckin.set(res),
+        error: () => this.errorMsg.set(`No se encontró la reserva ${codigoPrecheckin} para Pre-Check-In.`)
+      });
+    }
+  }
+
+  enviarPreCheckin(): void {
+    const res = this.reservaPrecheckin();
+    if (!res) return;
+    this.creandoReserva.set(true);
+    this.errorMsg.set('');
+
+    this.api.completarPreCheckin(res.codigoReserva, {
+      tipoDocumento: this.reservaForm.tipoDocumento,
+      numeroDocumento: this.reservaForm.numeroDocumento,
+      nombres: this.reservaForm.nombres,
+      apellidoPaterno: this.reservaForm.apellidoPaterno,
+      apellidoMaterno: this.reservaForm.apellidoMaterno || undefined,
+      nacionalidad: this.reservaForm.nacionalidad || undefined,
+      fechaNacimiento: this.reservaForm.fechaNacimiento || undefined,
+      sexo: this.reservaForm.sexo || undefined,
+      nivelConfianzaOcr: this.confianzaOcr() ?? undefined
+    }).subscribe({
+      next: (actualizada) => {
+        this.reservaConfirmada.set(actualizada);
+        this.reservaPrecheckin.set(null);
+        this.creandoReserva.set(false);
+      },
+      error: (err) => {
+        this.errorMsg.set(err.error?.message || 'No se pudo completar el Pre-Check-In.');
+        this.creandoReserva.set(false);
+      }
+    });
+  }
 
   filtrarYBuscar(categoria: string): void {
     this.tipoFiltro = categoria;

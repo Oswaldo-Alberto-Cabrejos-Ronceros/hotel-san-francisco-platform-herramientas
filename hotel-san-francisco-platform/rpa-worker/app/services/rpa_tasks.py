@@ -7,11 +7,17 @@ from email.message import EmailMessage
 from typing import Any
 
 import pandas as pd
+from fpdf import FPDF
 
 from app.utils.db import db_cursor, get_s3_client
 
 
-def _enviar_correo_smtp(destinatario: str, asunto: str, cuerpo: str, adjunto_bytes: bytes | None = None, nombre_adjunto: str | None = None) -> bool:
+def _enviar_correo_smtp(
+    destinatario: str,
+    asunto: str,
+    cuerpo: str,
+    adjuntos: list[tuple[bytes, str, str, str]] | None = None,
+) -> bool:
     """Envía un correo electrónico vía SMTP si las credenciales están configuradas."""
     smtp_host = os.getenv("SMTP_HOST")
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
@@ -27,11 +33,11 @@ def _enviar_correo_smtp(destinatario: str, asunto: str, cuerpo: str, adjunto_byt
     msg["Subject"] = asunto
     msg.set_content(cuerpo)
 
-    if adjunto_bytes and nombre_adjunto:
+    for adjunto_bytes, nombre_adjunto, maintype, subtype in (adjuntos or []):
         msg.add_attachment(
             adjunto_bytes,
-            maintype="application",
-            subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            maintype=maintype,
+            subtype=subtype,
             filename=nombre_adjunto,
         )
 
@@ -40,6 +46,66 @@ def _enviar_correo_smtp(destinatario: str, asunto: str, cuerpo: str, adjunto_byt
         server.login(smtp_user, smtp_password)
         server.send_message(msg)
     return True
+
+
+def _generar_pdf_cierre(
+    hoy: date,
+    total_hab: int,
+    ocupadas: int,
+    en_limpieza: int,
+    disponibles: int,
+    ingresos_dia: float,
+    habitaciones: list[dict[str, Any]],
+) -> bytes:
+    """Genera el reporte gerencial de cierre nocturno en formato PDF."""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 15)
+    pdf.cell(0, 10, 'Hotel "San Francisco" - Cercado de Ica', ln=True)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.cell(0, 7, f"Reporte de Cierre Nocturno | Fecha: {hoy.isoformat()}", ln=True)
+    pdf.ln(4)
+
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(0, 8, "Resumen Gerencial", ln=True)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 6, f"Total Habitaciones: {total_hab} | Ocupadas: {ocupadas} | En Limpieza: {en_limpieza} | Disponibles: {disponibles}", ln=True)
+    pdf.cell(0, 6, f"Ingresos del Dia (PEN): S/ {ingresos_dia:.2f}", ln=True)
+    pdf.ln(5)
+
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(28, 7, "Habitacion", border=1)
+    pdf.cell(20, 7, "Piso", border=1)
+    pdf.cell(45, 7, "Tipo", border=1)
+    pdf.cell(45, 7, "Estado", border=1)
+    pdf.cell(35, 7, "Tarifa (PEN)", border=1, ln=True)
+
+    pdf.set_font("Helvetica", "", 9)
+    for hab in habitaciones:
+        pdf.cell(28, 6, str(hab.get("numero", "")), border=1)
+        pdf.cell(20, 6, str(hab.get("piso", "")), border=1)
+        pdf.cell(45, 6, str(hab.get("tipo", ""))[:22], border=1)
+        pdf.cell(45, 6, str(hab.get("estado", "")), border=1)
+        pdf.cell(35, 6, f"S/ {float(hab.get('tarifa_noche', 0)):.2f}", border=1, ln=True)
+
+    return bytes(pdf.output())
+
+
+def _subir_reporte_s3(s3_client, bucket: str, storage_path: str, data_bytes: bytes, content_type: str) -> str:
+    s3_client.put_object(
+        Bucket=bucket,
+        Key=storage_path,
+        Body=data_bytes,
+        ContentType=content_type,
+    )
+    public_base_url = os.getenv("S3_PUBLIC_BASE_URL")
+    if public_base_url:
+        return f"{public_base_url.rstrip('/')}/{storage_path}"
+    return s3_client.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": bucket, "Key": storage_path},
+        ExpiresIn=604800,
+    )
 
 
 def _registrar_log_rpa(bot_nombre: str, estado: str, detalle: str, archivo_url: str | None, registros: int, duracion_ms: int) -> None:
@@ -63,7 +129,9 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
     inicio = time.perf_counter()
     hoy = date.today()
     nombre_archivo = f"cierre_nocturno_{hoy.isoformat()}.xlsx"
+    nombre_pdf = f"cierre_nocturno_{hoy.isoformat()}.pdf"
     archivo_url: str | None = None
+    archivo_pdf_url: str | None = None
 
     try:
         with db_cursor() as cur:
@@ -114,26 +182,34 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
             if not df_hab.empty:
                 df_hab.to_excel(writer, sheet_name="Detalle Habitaciones", index=False)
         excel_bytes = excel_buffer.getvalue()
+        pdf_bytes = _generar_pdf_cierre(
+            hoy=hoy,
+            total_hab=total_hab,
+            ocupadas=ocupadas,
+            en_limpieza=en_limpieza,
+            disponibles=disponibles,
+            ingresos_dia=ingresos_dia,
+            habitaciones=habitaciones,
+        )
 
         s3_client = get_s3_client()
         bucket = os.getenv("S3_STORAGE_BUCKET", "reportes-gerenciales")
         if s3_client:
-            storage_path = f"{hoy.year}/{hoy.month:02d}/{nombre_archivo}"
-            s3_client.put_object(
-                Bucket=bucket,
-                Key=storage_path,
-                Body=excel_bytes,
-                ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            base_path = f"{hoy.year}/{hoy.month:02d}"
+            archivo_url = _subir_reporte_s3(
+                s3_client,
+                bucket,
+                f"{base_path}/{nombre_archivo}",
+                excel_bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             )
-            public_base_url = os.getenv("S3_PUBLIC_BASE_URL")
-            if public_base_url:
-                archivo_url = f"{public_base_url.rstrip('/')}/{storage_path}"
-            else:
-                archivo_url = s3_client.generate_presigned_url(
-                    "get_object",
-                    Params={"Bucket": bucket, "Key": storage_path},
-                    ExpiresIn=604800,
-                )
+            archivo_pdf_url = _subir_reporte_s3(
+                s3_client,
+                bucket,
+                f"{base_path}/{nombre_pdf}",
+                pdf_bytes,
+                "application/pdf",
+            )
 
         gerencia_email = os.getenv("GERENCIA_EMAIL", "")
         correo_enviado = _enviar_correo_smtp(
@@ -144,10 +220,13 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
                 f"- Habitaciones Ocupadas: {ocupadas}/{total_hab}\n"
                 f"- En Limpieza: {en_limpieza}\n"
                 f"- Ingresos del día: S/ {ingresos_dia:.2f}\n"
-                f"- Reporte adjunto / Storage: {archivo_url or 'Local'}\n"
+                f"- Reporte Excel (Storage): {archivo_url or 'Local'}\n"
+                f"- Reporte PDF (Storage): {archivo_pdf_url or 'Local'}\n"
             ),
-            adjunto_bytes=excel_bytes,
-            nombre_adjunto=nombre_archivo,
+            adjuntos=[
+                (excel_bytes, nombre_archivo, "application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                (pdf_bytes, nombre_pdf, "application", "pdf"),
+            ],
         )
 
         duracion_ms = int((time.perf_counter() - inicio) * 1000)
@@ -161,6 +240,7 @@ def ejecutar_cierre_nocturno() -> dict[str, Any]:
             "en_limpieza": en_limpieza,
             "ingresos_dia_pen": ingresos_dia,
             "archivo_url": archivo_url,
+            "archivo_pdf_url": archivo_pdf_url,
             "correo_enviado": correo_enviado,
             "duracion_ms": duracion_ms,
         }
